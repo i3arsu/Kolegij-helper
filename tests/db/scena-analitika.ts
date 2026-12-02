@@ -32,11 +32,7 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
 
   let brojac = 0;
 
-  async function noviZadatak(
-    naslov: string,
-    rok: Date,
-    dopustiKasnu: boolean,
-  ) {
+  async function noviZadatak(naslov: string, rok: Date, dopustiKasnu: boolean) {
     brojac++;
 
     const zadatak = await o.vlasnik
@@ -67,9 +63,7 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
     return zadatak.id;
   }
 
-  async function predaj(
-    zadatakId: string,
-  ): Promise<RezultatPredaje> {
+  async function predaj(zadatakId: string): Promise<RezultatPredaje> {
     const { rows } = await o.kao(s.S1.korisnik, (tx) =>
       sql<{ rezultat: RezultatPredaje }>`
         select private.predaj_zadatak(
@@ -122,29 +116,16 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
     const rezultat = await predaj(zadatakId);
 
     // Četiri boda ostaju provisionalni dok predaja ne bude prihvaćena.
-    await ocijeni(
-      rezultat.predaja_id,
-      "vraceno_na_doradu",
-      4,
-      rokDorade,
-    );
+    await ocijeni(rezultat.predaja_id, "vraceno_na_doradu", 4, rokDorade);
 
     return rezultat;
   }
 
   const zadaci = {
-    prihvacen: await noviZadatak(
-      "Prihvacen",
-      nakonDana(7),
-      false,
-    ),
+    prihvacen: await noviZadatak("Prihvacen", nakonDana(7), false),
 
     // Revisión con plazo futuro y sin entregas tardías.
-    vracen: await noviZadatak(
-      "Vracen",
-      nakonDana(7),
-      true,
-    ),
+    vracen: await noviZadatak("Vracen", nakonDana(7), true),
 
     propustenBezKasne: await noviZadatak(
       "Propusten bez kasne predaje",
@@ -158,17 +139,9 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
       true,
     ),
 
-    rokOtvoren: await noviZadatak(
-      "Rok jos traje",
-      nakonDana(7),
-      false,
-    ),
+    rokOtvoren: await noviZadatak("Rok jos traje", nakonDana(7), false),
 
-    ponovnoOtvoren: await noviZadatak(
-      "Ponovno otvoren",
-      nakonDana(7),
-      false,
-    ),
+    ponovnoOtvoren: await noviZadatak("Ponovno otvoren", nakonDana(7), false),
 
     // Revisión que posteriormente se marcará como caducada.
     vracenaBezKasne: await noviZadatak(
@@ -195,10 +168,7 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
   const prihvacena = await predaj(zadaci.prihvacen);
   await ocijeni(prihvacena.predaja_id, "prihvaceno", 7);
 
-  const vracena = await vratiNaDoradu(
-    zadaci.vracen,
-    nakonDana(7),
-  );
+  const vracena = await vratiNaDoradu(zadaci.vracen, nakonDana(7));
 
   const ponovnoOtvorena = await predaj(zadaci.ponovnoOtvoren);
 
@@ -225,10 +195,7 @@ export async function postaviScenuAnalitika(o: Okruzenje) {
     nakonDana(7),
   );
 
-  const vracenaBezRoka = await vratiNaDoradu(
-    zadaci.vracenaBezRoka,
-    null,
-  );
+  const vracenaBezRoka = await vratiNaDoradu(zadaci.vracenaBezRoka, null);
 
   return {
     ...s,

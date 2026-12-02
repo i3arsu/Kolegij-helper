@@ -1,4 +1,3 @@
-
 -- migrate:up
 
 -- Upozorenja se izračunavaju pri svakom čitanju.
@@ -28,7 +27,7 @@ upisi_u_opsegu as (
       )
 ),
 
--- Buduci termini trenutne grupe.
+-- Buduci termini svih grupa kojima ce student pripadati u vrijeme termina.
 termini_buduci as (
     select
         u.kolegij_id,
@@ -38,7 +37,6 @@ termini_buduci as (
     from upisi_u_opsegu u
     join public.clanstvo_grupe cg
       on cg.upis_id = u.upis_id
-     and cg.vrijedi @> now()
     join public.termin t
       on t.grupa_id = cg.grupa_id
      and cg.vrijedi @> t.pocetak
@@ -158,17 +156,7 @@ dolaznosti_za_niz as (
         d.tip,
         d.termin_id,
         d.pocetak,
-        d.status,
-
-        row_number() over (
-            partition by
-                d.kolegij_id,
-                d.student_id,
-                d.tip
-            order by
-                d.pocetak desc,
-                d.termin_id desc
-        ) as redni_broj
+        d.status
 
     from public.v_dolazak_studenta d
     join upisi_u_opsegu u
@@ -177,7 +165,27 @@ dolaznosti_za_niz as (
     where d.status <> 'opravdano'
 ),
 
--- Tri posljednje uracunate sjednice su izostanci.
+-- Broji prekide od najnovije sjednice prema starijima.
+-- Opravdani izostanci su vec iskljuceni iz prethodnog CTE-a.
+niz as (
+    select
+        d.*,
+        count(*) filter (
+            where d.status <> 'odsutan'
+        ) over (
+            partition by
+                d.kolegij_id,
+                d.student_id,
+                d.tip
+            order by
+                d.pocetak desc,
+                d.termin_id desc
+            rows unbounded preceding
+        ) as prekida
+    from dolaznosti_za_niz d
+),
+
+-- Prikazuje cijeli trenutni niz uzastopnih izostanaka.
 uzastopni_izostanci as (
     select
         d.kolegij_id,
@@ -188,20 +196,16 @@ uzastopni_izostanci as (
         count(*)::numeric as vrijednost,
         min(d.pocetak) as od
 
-    from dolaznosti_za_niz d
-    where d.redni_broj <= (
-        select uzastopnih
-        from konstante
-    )
+    from niz d
+    where d.prekida = 0
     group by
         d.kolegij_id,
         d.student_id,
         d.tip
-    having count(*) = (
+    having count(*) >= (
         select uzastopnih
         from konstante
     )
-    and bool_and(d.status = 'odsutan')
 ),
 
 -- Objavljeni zadatak nije predan, a efektivni rok je prosao.

@@ -588,6 +588,115 @@ describe("dolaznost_rizik", () => {
       ),
     ).toBeDefined();
   });
+
+  it("uzima u obzir buduce termine nove grupe nakon planirane promjene grupe", async () => {
+    // Koristimo zasebnu bazu kako promjena članstva ne bi utjecala
+    // na ostale testove u zajedničkoj sceni.
+    const izolirano = await novoOkruzenje();
+
+    try {
+      const scena = await postaviScenuAnalitika(izolirano);
+
+      await izolirano.vlasnik
+        .updateTable("pravila_prolaza")
+        .set({
+          min_dolaznost_vjezbi: 50,
+          opravdano_se_racuna: "izuzeto",
+        })
+        .where("kolegij_id", "=", scena.K1)
+        .execute();
+
+      // Osnovna scena već ima jednu prisutnost u V1.
+      // Dodajemo tri izostanka: ukupna dolaznost je 1/4 = 25 %.
+      for (let i = 1; i <= 3; i++) {
+        const pocetak = new Date(Date.now() - (4 - i) * DAN);
+        const termin = await izolirano.vlasnik
+          .insertInto("termin")
+          .values({
+            kolegij_id: scena.K1,
+            grupa_id: scena.G.V1,
+            pocetak,
+            kraj: new Date(pocetak.getTime() + TRAJANJE_TERMINA),
+            evidencija_spremljena_at: sql<Date>`now()`,
+          })
+          .returning("id")
+          .executeTakeFirstOrThrow();
+
+        await izolirano.vlasnik
+          .insertInto("dolazak")
+          .values({
+            termin_id: termin.id,
+            student_id: scena.S1.student,
+            status: "odsutan",
+          })
+          .execute();
+      }
+
+      const upis = await izolirano.vlasnik
+        .selectFrom("upis")
+        .select("id")
+        .where("kolegij_id", "=", scena.K1)
+        .where("student_id", "=", scena.S1.student)
+        .executeTakeFirstOrThrow();
+
+      const datumPromjene = new Date(Date.now() + DAN);
+
+      const { rows } = await sql<{ postavi_grupu: boolean }>`
+        select private.postavi_grupu(
+          ${upis.id}::uuid,
+          ${scena.G.V2}::uuid,
+          ${datumPromjene}::timestamptz
+        ) as postavi_grupu
+      `.execute(izolirano.vlasnik);
+
+      expect(rows[0]?.postavi_grupu).toBe(true);
+
+      // Četiri buduća termina održavaju se u novoj grupi nakon premještaja.
+      for (let i = 1; i <= 4; i++) {
+        const pocetak = new Date(datumPromjene.getTime() + i * DAN);
+
+        await izolirano.vlasnik
+          .insertInto("termin")
+          .values({
+            kolegij_id: scena.K1,
+            grupa_id: scena.G.V2,
+            pocetak,
+            kraj: new Date(pocetak.getTime() + TRAJANJE_TERMINA),
+            evidencija_spremljena_at: null,
+          })
+          .execute();
+      }
+
+      const upozorenja = await izolirano.kao(
+        scena.N.korisnik,
+        (tx) =>
+          tx
+            .selectFrom("v_upozorenja")
+            .select([
+              "vrsta",
+              "tip",
+              "vrijednost",
+              "od",
+            ])
+            .where("kolegij_id", "=", scena.K1)
+            .where("student_id", "=", scena.S1.student)
+            .execute(),
+      );
+
+      // Najveći mogući rezultat je (1 + 4) / (4 + 4) = 62,5 %.
+      // Prag je 50 %, pa upozorenje o nepovratnom riziku ne smije postojati.
+      expect(
+        pronadjiUpozorenje(upozorenja, "dolaznost_rizik"),
+      ).toBeUndefined();
+
+      // Trenutna dolaznost je i dalje ispod praga (25 %).
+      expect(
+        pronadjiUpozorenje(upozorenja, "dolaznost_ispod_praga"),
+      ).toBeDefined();
+    } finally {
+      await izolirano.zatvori();
+    }
+  });
 });
 
 
@@ -596,8 +705,9 @@ describe("dolaznost_rizik", () => {
 // ============================================================
 
 describe("uzastopni_izostanci", () => {
-  it("prikazuje upozorenje nakon tri posljednja uzastopna izostanka", async () => {
+  it("prikazuje cijeli niz od četiri uzastopna izostanka i njegov početni datum", async () => {
     const termini = await dodajProsleTermine([
+      "odsutan",
       "odsutan",
       "odsutan",
       "odsutan",
@@ -612,7 +722,7 @@ describe("uzastopni_izostanci", () => {
 
     expect(upozorenje).toBeDefined();
     expect(upozorenje?.tip).toBe("vjezbe");
-    expect(Number(upozorenje?.vrijednost)).toBe(3);
+    expect(Number(upozorenje?.vrijednost)).toBe(4);
     expect(upozorenje?.od).not.toBeNull();
 
     if (!upozorenje?.od) {
