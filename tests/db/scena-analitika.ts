@@ -16,6 +16,20 @@ const nakonDana = (dani: number) => new Date(Date.now() + dani * DAN);
 export async function postaviScenuAnalitika(o: Okruzenje) {
   const s = await postaviScenu(o.vlasnik);
 
+  // U analitičkoj sceni usklađujemo tip članstva sa stvarnim tipom grupe.
+  // Zajednička scena ostaje neizmijenjena.
+  await sql`
+    update public.clanstvo_grupe cg
+    set tip = g.tip
+    from public.grupa g
+    where g.id = cg.grupa_id
+      and cg.upis_id in (
+        select u.id
+        from public.upis u
+        where u.kolegij_id = ${s.K1}
+      )
+  `.execute(o.vlasnik);
+
   let brojac = 0;
 
   async function noviZadatak(naslov: string, rok: Date, dopustiKasnu: boolean) {

@@ -94,6 +94,11 @@ it("nove analitičke poglede ograničava na vlastite podatke", async () => {
       .selectFrom("v_prolaz")
       .select("student_id")
       .execute(),
+
+    upozorenja: await tx
+      .selectFrom("v_upozorenja")
+      .select("student_id")
+      .execute(),
   }));
 
   const samoS1 = new Set([s.S1.student]);
@@ -106,6 +111,9 @@ it("nove analitičke poglede ograničava na vlastite podatke", async () => {
 
   expect(new Set(r.prolaz.map((x) => x.student_id)))
     .toEqual(samoS1);
+
+  expect(r.upozorenja.every((x) => x.student_id === s.S1.student))
+    .toBe(true);
 });
 
 it("direktan upit za S2 ne vraća redove iz novih pogleda", async () => {
@@ -127,12 +135,19 @@ it("direktan upit za S2 ne vraća redove iz novih pogleda", async () => {
       .selectAll()
       .where("student_id", "=", s.S2.student)
       .execute(),
+
+    upozorenja: await tx
+      .selectFrom("v_upozorenja")
+      .selectAll()
+      .where("student_id", "=", s.S2.student)
+      .execute(),
   }));
 
   expect(r).toEqual({
     dolazak: [],
     bodovi: [],
     prolaz: [],
+    upozorenja: [],
   });
 });
 });
@@ -204,6 +219,7 @@ describe("bez RLS konteksta", () => {
   "produzenje_roka",
   "v_predaja",
   "v_predaja_verzija",
+  "v_upozorenja",
 ] as const;
     const r = await o.bezKonteksta(async (tx) =>
       Object.fromEntries(await Promise.all(tablice.map(async (t) => [t, Number((await sql<{ n: string }>`select count(*) as n from ${sql.table(t)}`.execute(tx)).rows[0].n)]))),

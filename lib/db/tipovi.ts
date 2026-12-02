@@ -320,6 +320,16 @@ export interface VProlaz {
   zadovoljava: boolean | null;
 }
 
+export interface VUpozorenja {
+  kolegij_id: string | null;
+  od: Timestamp | null;
+  student_id: string | null;
+  tip: string | null;
+  vrijednost: Numeric | null;
+  vrsta: string | null;
+  zadatak_id: string | null;
+}
+
 export interface Zadatak {
   created_at: Generated<Timestamp>;
   created_by: Generated<string>;
@@ -376,6 +386,7 @@ export interface DB {
   v_predaja: VPredaja;
   v_predaja_verzija: VPredajaVerzija;
   v_prolaz: VProlaz;
+  v_upozorenja: VUpozorenja;
   zadatak: Zadatak;
   zadatak_grupa: ZadatakGrupa;
   zadatak_prilog: ZadatakPrilog;

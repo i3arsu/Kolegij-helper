@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { greskaKod, novoOkruzenje, sql, type Okruzenje } from "./pomocnici";
 import { postaviScenu, type Scena } from "./scena";
 
+const DAN = 24 * 60 * 60 * 1000;
+const TRAJANJE_TERMINA = 90 * 60 * 1000;
+
 let o: Okruzenje;
 let s: Scena;
 
@@ -11,6 +14,46 @@ beforeAll(async () => {
 });
 
 afterAll(async () => o.zatvori());
+
+
+// Dodaje evidentirane izostanke odabranom studentu i grupi.
+async function dodajIzostanke(
+  grupaId: string,
+  studentId: string,
+  broj: number,
+  terminiIds: string[],
+) {
+  for (let i = 0; i < broj; i++) {
+    const pocetak = new Date(
+      Date.now() - (broj - i) * DAN,
+    );
+
+    const termin = await o.vlasnik
+      .insertInto("termin")
+      .values({
+        kolegij_id: s.K1,
+        grupa_id: grupaId,
+        pocetak,
+        kraj: new Date(
+          pocetak.getTime() + TRAJANJE_TERMINA,
+        ),
+        evidencija_spremljena_at: sql<Date>`now()`,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+
+    terminiIds.push(termin.id);
+
+    await o.vlasnik
+      .insertInto("dolazak")
+      .values({
+        termin_id: termin.id,
+        student_id: studentId,
+        status: "odsutan",
+      })
+      .execute();
+  }
+}
 
 describe("asistent A (samo V1)", () => {
   it("vidi samo studente svoje grupe", async () => {
@@ -92,6 +135,12 @@ describe("asistent A (samo V1)", () => {
         .where("kolegij_id", "=", s.K1)
         .where("student_id", "=", s.S2.student)
         .execute(),
+
+      upozorenja: await tx.selectFrom("v_upozorenja")
+        .select("student_id")
+        .where("kolegij_id", "=", s.K1)
+        .where("student_id", "=", s.S2.student)
+        .execute(),
     }));
 
     expect(analitika.upisi.map((x) => x.student_id))
@@ -99,6 +148,7 @@ describe("asistent A (samo V1)", () => {
 
     expect(analitika.bodovi).toEqual([]);
     expect(analitika.prolaz).toEqual([]);
+    expect(analitika.upozorenja).toEqual([]);
   });
 
   it("nove analitičke poglede ograničava na studente grupe V1", async () => {
@@ -117,6 +167,11 @@ describe("asistent A (samo V1)", () => {
         .selectFrom("v_prolaz")
         .select("student_id")
         .execute(),
+
+      upozorenja: await tx
+        .selectFrom("v_upozorenja")
+        .select("student_id")
+        .execute(),
     }));
 
     const studentiV1 = new Set([s.S1.student]);
@@ -129,6 +184,181 @@ describe("asistent A (samo V1)", () => {
 
     expect(new Set(r.prolaz.map((x) => x.student_id)))
       .toEqual(studentiV1);
+
+    // Si existen advertencias, solo pueden pertenecer a estudiantes de V1.
+    expect(r.upozorenja.every((x) => x.student_id === s.S1.student))
+      .toBe(true);
+  });
+
+  it("v_upozorenja prikazuje samo upozorenja studenata vlastite grupe", async () => {
+    const terminiIds: string[] = [];
+
+    const pravilaPrethodna = await o.vlasnik
+      .selectFrom("pravila_prolaza")
+      .select([
+        "min_dolaznost_vjezbi",
+        "opravdano_se_racuna",
+      ])
+      .where("kolegij_id", "=", s.K1)
+      .executeTakeFirstOrThrow();
+
+    try {
+      // Dejamos configurado un umbral conocido.
+      await o.vlasnik
+        .updateTable("pravila_prolaza")
+        .set({
+          min_dolaznost_vjezbi: 50,
+          opravdano_se_racuna: "izuzeto",
+        })
+        .where("kolegij_id", "=", s.K1)
+        .execute();
+
+      // Limpiamos cualquier invitación que el test anterior haya dejado en V1.
+      await o.vlasnik
+        .deleteFrom("dolazak")
+        .where("termin_id", "=", s.T.V1)
+        .where("student_id", "=", s.S2.student)
+        .where("gost", "=", true)
+        .execute();
+
+      // Generamos advertencias reales para ambos estudiantes.
+      await dodajIzostanke(
+        s.G.V1,
+        s.S1.student,
+        3,
+        terminiIds,
+      );
+
+      await dodajIzostanke(
+        s.G.V2,
+        s.S2.student,
+        3,
+        terminiIds,
+      );
+
+      // S2 es invitado en el grupo V1 de A.
+      const id = await o.kao(
+        s.A.korisnik,
+        async (tx) => {
+          const { rows } = await sql<{ id: string }>`
+            select private.nadji_studenta_za_termin(
+              ${s.T.V1},
+              '0000000002'
+            ) as id
+          `.execute(tx);
+
+          return rows[0]?.id;
+        },
+      );
+
+      expect(id).toBe(s.S2.student);
+
+      await o.kao(s.A.korisnik, (tx) =>
+        tx
+          .insertInto("dolazak")
+          .values({
+            termin_id: s.T.V1,
+            student_id: s.S2.student,
+            status: "prisutan",
+            gost: true,
+          })
+          .execute(),
+      );
+
+      // Profesor N debe poder ver las advertencias de ambos.
+      const upozorenjaN = await o.kao(
+        s.N.korisnik,
+        (tx) =>
+          tx
+            .selectFrom("v_upozorenja")
+            .select(["student_id", "vrsta"])
+            .where("kolegij_id", "=", s.K1)
+            .execute(),
+      );
+
+      expect(
+        new Set(upozorenjaN.map((x) => x.student_id)),
+      ).toEqual(
+        new Set([s.S1.student, s.S2.student]),
+      );
+
+      // El asistente A solo puede recibir advertencias de S1.
+      const upozorenjaA = await o.kao(
+        s.A.korisnik,
+        (tx) =>
+          tx
+            .selectFrom("v_upozorenja")
+            .select(["student_id", "vrsta"])
+            .where("kolegij_id", "=", s.K1)
+            .execute(),
+      );
+
+      expect(upozorenjaA.length).toBeGreaterThan(0);
+      expect(
+        new Set(upozorenjaA.map((x) => x.student_id)),
+      ).toEqual(new Set([s.S1.student]));
+
+      // La consulta directa por el ID de S2 tampoco revela sus advertencias.
+      const upozorenjaS2 = await o.kao(
+        s.A.korisnik,
+        (tx) =>
+          tx
+            .selectFrom("v_upozorenja")
+            .selectAll()
+            .where("kolegij_id", "=", s.K1)
+            .where("student_id", "=", s.S2.student)
+            .execute(),
+      );
+
+      expect(upozorenjaS2).toEqual([]);
+
+      // B debe poder ver las advertencias de S2, que pertenece a V2.
+      const upozorenjaB = await o.kao(
+        s.B.korisnik,
+        (tx) =>
+          tx
+            .selectFrom("v_upozorenja")
+            .select(["student_id", "vrsta"])
+            .where("kolegij_id", "=", s.K1)
+            .execute(),
+      );
+
+      expect(upozorenjaB.length).toBeGreaterThan(0);
+      expect(
+        new Set(upozorenjaB.map((x) => x.student_id)),
+      ).toEqual(new Set([s.S2.student]));
+    } finally {
+      // Restauramos las reglas incluso si falla alguna aserción.
+      await o.vlasnik
+        .updateTable("pravila_prolaza")
+        .set({
+          min_dolaznost_vjezbi: pravilaPrethodna.min_dolaznost_vjezbi,
+          opravdano_se_racuna: pravilaPrethodna.opravdano_se_racuna,
+        })
+        .where("kolegij_id", "=", s.K1)
+        .execute();
+
+      // El invitado se elimina independientemente del resultado del test.
+      await o.vlasnik
+        .deleteFrom("dolazak")
+        .where("termin_id", "=", s.T.V1)
+        .where("student_id", "=", s.S2.student)
+        .where("gost", "=", true)
+        .execute();
+
+      // También eliminamos los términos adicionales y sus asistencias.
+      if (terminiIds.length > 0) {
+        await o.vlasnik
+          .deleteFrom("dolazak")
+          .where("termin_id", "in", terminiIds)
+          .execute();
+
+        await o.vlasnik
+          .deleteFrom("termin")
+          .where("id", "in", terminiIds)
+          .execute();
+      }
+    }
   });
 });
 
@@ -203,6 +433,11 @@ describe("promjena grupe i analiticki opseg", () => {
             .select("student_id")
             .where("kolegij_id", "=", scena.K1)
             .execute(),
+
+          upozorenja: await tx.selectFrom("v_upozorenja")
+            .select("student_id")
+            .where("kolegij_id", "=", scena.K1)
+            .execute(),
         }),
       );
 
@@ -210,6 +445,9 @@ describe("promjena grupe i analiticki opseg", () => {
         .not.toContain(scena.S1.student);
 
       expect(analitikaA.prolaz.map((x) => x.student_id))
+        .not.toContain(scena.S1.student);
+
+      expect(analitikaA.upozorenja.map((x) => x.student_id))
         .not.toContain(scena.S1.student);
 
       // El asistente B debe incluir a S1 en su nuevo grupo.
@@ -225,6 +463,11 @@ describe("promjena grupe i analiticki opseg", () => {
             .select("student_id")
             .where("kolegij_id", "=", scena.K1)
             .execute(),
+
+          upozorenja: await tx.selectFrom("v_upozorenja")
+            .select("student_id")
+            .where("kolegij_id", "=", scena.K1)
+            .execute(),
         }),
       );
 
@@ -233,6 +476,13 @@ describe("promjena grupe i analiticki opseg", () => {
 
       expect(analitikaB.prolaz.map((x) => x.student_id))
         .toContain(scena.S1.student);
+
+      // La vista de advertencias debe respetar el nuevo ámbito.
+      // No exigimos una advertencia concreta porque la escena de traslado
+      // no crea ausencias adicionales.
+      expect(analitikaB.upozorenja.every(
+        (x) => x.student_id === scena.S1.student,
+      )).toBe(true);
     } finally {
       await izolirano.zatvori();
     }
