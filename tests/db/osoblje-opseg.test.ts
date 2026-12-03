@@ -141,6 +141,12 @@ describe("asistent A (samo V1)", () => {
         .where("kolegij_id", "=", s.K1)
         .where("student_id", "=", s.S2.student)
         .execute(),
+
+      vremenskaCrta: await tx.selectFrom("v_vremenska_crta")
+        .select("student_id")
+        .where("kolegij_id", "=", s.K1)
+        .where("student_id", "=", s.S2.student)
+        .execute(),
     }));
 
     expect(analitika.upisi.map((x) => x.student_id))
@@ -149,6 +155,7 @@ describe("asistent A (samo V1)", () => {
     expect(analitika.bodovi).toEqual([]);
     expect(analitika.prolaz).toEqual([]);
     expect(analitika.upozorenja).toEqual([]);
+    expect(analitika.vremenskaCrta).toEqual([]);
   });
 
   it("nove analitičke poglede ograničava na studente grupe V1", async () => {
@@ -172,6 +179,11 @@ describe("asistent A (samo V1)", () => {
         .selectFrom("v_upozorenja")
         .select("student_id")
         .execute(),
+
+      vremenskaCrta: await tx
+        .selectFrom("v_vremenska_crta")
+        .select("student_id")
+        .execute(),
     }));
 
     const studentiV1 = new Set([s.S1.student]);
@@ -188,6 +200,9 @@ describe("asistent A (samo V1)", () => {
     // Si existen advertencias, solo pueden pertenecer a estudiantes de V1.
     expect(r.upozorenja.every((x) => x.student_id === s.S1.student))
       .toBe(true);
+
+    expect(new Set(r.vremenskaCrta.map((x) => x.student_id)))
+      .toEqual(studentiV1);
   });
 
   it("v_upozorenja prikazuje samo upozorenja studenata vlastite grupe", async () => {
@@ -438,6 +453,11 @@ describe("promjena grupe i analiticki opseg", () => {
             .select("student_id")
             .where("kolegij_id", "=", scena.K1)
             .execute(),
+
+          vremenskaCrta: await tx.selectFrom("v_vremenska_crta")
+            .select("student_id")
+            .where("kolegij_id", "=", scena.K1)
+            .execute(),
         }),
       );
 
@@ -448,6 +468,9 @@ describe("promjena grupe i analiticki opseg", () => {
         .not.toContain(scena.S1.student);
 
       expect(analitikaA.upozorenja.map((x) => x.student_id))
+        .not.toContain(scena.S1.student);
+
+      expect(analitikaA.vremenskaCrta.map((x) => x.student_id))
         .not.toContain(scena.S1.student);
 
       // El asistente B debe incluir a S1 en su nuevo grupo.
@@ -468,6 +491,11 @@ describe("promjena grupe i analiticki opseg", () => {
             .select("student_id")
             .where("kolegij_id", "=", scena.K1)
             .execute(),
+
+          vremenskaCrta: await tx.selectFrom("v_vremenska_crta")
+            .select("student_id")
+            .where("kolegij_id", "=", scena.K1)
+            .execute(),
         }),
       );
 
@@ -483,6 +511,9 @@ describe("promjena grupe i analiticki opseg", () => {
       expect(analitikaB.upozorenja.every(
         (x) => x.student_id === scena.S1.student,
       )).toBe(true);
+
+      expect(analitikaB.vremenskaCrta.map((x) => x.student_id))
+        .toContain(scena.S1.student);
     } finally {
       await izolirano.zatvori();
     }

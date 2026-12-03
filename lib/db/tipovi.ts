@@ -330,6 +330,22 @@ export interface VUpozorenja {
   zadatak_id: string | null;
 }
 
+export interface VVremenskaCrta {
+  bodovi: Numeric | null;
+  broj: number | null;
+  datum: Timestamp | null;
+  grupa_id: string | null;
+  kasni: boolean | null;
+  kolegij_id: string | null;
+  predaja_id: string | null;
+  status: string | null;
+  student_id: string | null;
+  termin_id: string | null;
+  vrijeme: Timestamp | null;
+  vrsta: string | null;
+  zadatak_id: string | null;
+}
+
 export interface Zadatak {
   created_at: Generated<Timestamp>;
   created_by: Generated<string>;
@@ -387,6 +403,7 @@ export interface DB {
   v_predaja_verzija: VPredajaVerzija;
   v_prolaz: VProlaz;
   v_upozorenja: VUpozorenja;
+  v_vremenska_crta: VVremenskaCrta;
   zadatak: Zadatak;
   zadatak_grupa: ZadatakGrupa;
   zadatak_prilog: ZadatakPrilog;
