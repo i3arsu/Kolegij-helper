@@ -26,6 +26,23 @@ beforeAll(async () => {
 afterAll(async () => o.zatvori());
 
 describe("v_vremenska_crta", () => {
+  it("pocetna clanstva ne stvaraju dogadaje promjene grupe ni zapise bez vremena", async () => {
+    const { rows } = await o.kao(s.N.korisnik, (tx) =>
+      sql<{ vrsta: string; vrijeme: Date | null }>`
+        select vrsta, vrijeme
+        from public.v_vremenska_crta
+      `.execute(tx),
+    );
+
+    expect(
+      rows.filter((r) => r.vrsta === "promjena_grupe"),
+    ).toEqual([]);
+
+    expect(
+      rows.every((r) => r.vrijeme !== null),
+    ).toBe(true);
+  });
+
   it("dolazak: koristi pocetak evidentiranog termina", async () => {
     const termin = await o.vlasnik
       .selectFrom("termin")

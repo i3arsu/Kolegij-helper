@@ -9,6 +9,7 @@ as
 with dogadaji as (
 
     -- Dolazak: jedan dogadaj po evidentiranom terminu.
+    -- v_dolazak_studenta prikazuje dolaske samo za aktivne upise.
     select
         d.kolegij_id,
         d.student_id,
@@ -110,6 +111,7 @@ with dogadaji as (
     from public.clanstvo_grupe cg
     join public.upis u
       on u.id = cg.upis_id
+    where not lower_inf(cg.vrijedi)
 )
 
 select
