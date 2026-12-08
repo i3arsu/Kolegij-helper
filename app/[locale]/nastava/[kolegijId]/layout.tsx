@@ -1,5 +1,7 @@
+
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+
 import { NavKolegija } from "@/components/nav-kolegija";
 import { upit, zahtijevajOsoblje } from "@/lib/auth/guard";
 import { kolegij } from "@/lib/servisi/kolegij";
@@ -23,6 +25,9 @@ export default async function KolegijLayout({
     { put: "termini", naziv: t("sessions") },
     { put: "zadaci", naziv: t("assignments") },
     { put: "grupe", naziv: t("groups") },
+    { put: "upozorenja", naziv: t("warnings") },
+    { put: "analitika", naziv: t("analytics") },
+    { put: "izvoz", naziv: t("export") },
     ...(uloga === "nastavnik"
       ? [
           { put: "uvoz", naziv: t("csvImport") },
