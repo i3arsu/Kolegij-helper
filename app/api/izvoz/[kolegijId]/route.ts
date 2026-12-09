@@ -1,3 +1,5 @@
+
+import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { createTranslator } from "next-intl";
 import type { NextRequest } from "next/server";
@@ -13,6 +15,7 @@ import {
 } from "@/lib/auth/guard";
 import type { Prevoditelj } from "@/lib/i18n/prevoditelj";
 import { zaglavljePreuzimanja } from "@/lib/datoteke/zaglavlje-preuzimanja";
+import { formatDatumVrijeme } from "@/lib/domena/vrijeme";
 import { uCsv } from "@/lib/izvoz/csv";
 import {
   izvozDolaznosti,
@@ -24,11 +27,15 @@ export const dynamic = "force-dynamic";
 
 type Jezik = "hr" | "en";
 type ProstorPoruka = "export" | "fileDownload";
+type CsvVrijednost = string | number | null;
 
 type ParametriRute = {
   params: Promise<{ kolegijId: string }>;
 };
 
+/**
+ * Creates a translator for the requested language and message namespace.
+ */
 function napraviPrevoditelj(
   jezik: Jezik,
   prostor: ProstorPoruka,
@@ -47,11 +54,14 @@ function napraviPrevoditelj(
     );
 }
 
+/**
+ * Builds the course summary CSV rows.
+ */
 function redoviSazetka(
   podaci: Awaited<ReturnType<typeof izvozSazetka>>,
   t: Prevoditelj,
-): (string | number | null)[][] {
-  const zaglavlje: (string | number | null)[] = [
+): CsvVrijednost[][] {
+  const zaglavlje: CsvVrijednost[] = [
     t("summary.jmbag"),
     t("summary.surname"),
     t("summary.firstName"),
@@ -87,6 +97,9 @@ function redoviSazetka(
   return [zaglavlje, ...redovi];
 }
 
+/**
+ * Translates attendance status codes.
+ */
 function prevediStatus(
   status: string | undefined,
   t: Prevoditelj,
@@ -106,23 +119,21 @@ function prevediStatus(
   }
 }
 
+/**
+ * Builds the detailed attendance CSV rows.
+ */
 function redoviDolaznosti(
   podaci: Awaited<ReturnType<typeof izvozDolaznosti>>,
   jezik: Jezik,
   t: Prevoditelj,
-): (string | number | null)[][] {
-  const formatDatuma = new Intl.DateTimeFormat(
-    jezik === "hr" ? "hr-HR" : "en-GB",
-    { dateStyle: "short" },
-  );
-
-  const zaglavlje: (string | number | null)[] = [
+): CsvVrijednost[][] {
+  const zaglavlje: CsvVrijednost[] = [
     t("attendance.jmbag"),
     t("attendance.surname"),
     t("attendance.firstName"),
     ...podaci.termini.map(
       (termin) =>
-        `${formatDatuma.format(termin.pocetak)} - ${termin.grupa}`,
+        `${formatDatumVrijeme(termin.pocetak, jezik)} - ${termin.grupa}`,
     ),
   ];
 
@@ -141,6 +152,57 @@ function redoviDolaznosti(
   return [zaglavlje, ...redovi];
 }
 
+/**
+ * Generates CSV while preserving leading zeros in valid JMBAG values.
+ *
+ * The normal CSV formula-injection protection remains unchanged.
+ * Only valid JMBAG cells in the first column are deliberately
+ * converted into Excel text formulas after serialization.
+ */
+function uCsvSJmbagom(
+  redovi: CsvVrijednost[][],
+  jezik: Jezik,
+): string {
+  const zamjene = new Map<string, string>();
+
+  const redoviZaCsv = redovi.map((red, indeks) => {
+    // The first row contains headers, not student data.
+    if (indeks === 0) {
+      return red;
+    }
+
+    const jmbag = red[0];
+
+    // Invalid values remain subject to the normal CSV protection.
+    if (
+      typeof jmbag !== "string" ||
+      !/^\d{10}$/.test(jmbag)
+    ) {
+      return red;
+    }
+
+    const oznaka = `__JMBAG_${randomUUID()}_${indeks}__`;
+
+    // Deliberate exception to rule 5:
+    // Excel otherwise removes leading zeros when interpreting JMBAG as a number.
+    // This is safe because the database enforces:
+    // CHECK (jmbag ~ '^\d{10}$').
+    zamjene.set(oznaka, `="${jmbag}"`);
+
+    return [oznaka, ...red.slice(1)];
+  });
+
+  // All cells first pass through the existing CSV serializer and its protections.
+  let csv = uCsv(redoviZaCsv, jezik);
+
+  // Only the validated JMBAG placeholders are replaced afterwards.
+  for (const [oznaka, formula] of zamjene) {
+    csv = csv.replaceAll(oznaka, formula);
+  }
+
+  return csv;
+}
+
 export async function GET(
   request: NextRequest,
   context: ParametriRute,
@@ -150,10 +212,14 @@ export async function GET(
   ) as Jezik;
 
   const t = napraviPrevoditelj(locale, "export");
-  const tDatoteka = napraviPrevoditelj(locale, "fileDownload");
+  const tDatoteka = napraviPrevoditelj(
+    locale,
+    "fileDownload",
+  );
 
   const { kolegijId } = await context.params;
 
+  // Validate the course ID before any database access.
   if (!z.uuid().safeParse(kolegijId).success) {
     return new Response(null, { status: 404 });
   }
@@ -163,7 +229,10 @@ export async function GET(
   try {
     profil = await dohvatiProfil();
   } catch (greska) {
-    console.error("Greška pri provjeri sesije:", greska);
+    console.error(
+      "Greška pri provjeri sesije:",
+      greska,
+    );
 
     return Response.json(
       { greska: tDatoteka("sessionCheckFailed") },
@@ -206,7 +275,9 @@ export async function GET(
         .selectFrom("kolegij")
         .select([
           "sifra",
-          sql<string>`to_char(current_date, 'YYYY-MM-DD')`.as("datum"),
+          sql<string>`to_char(current_date, 'YYYY-MM-DD')`.as(
+            "datum",
+          ),
         ])
         .where("id", "=", kolegijId)
         .executeTakeFirst();
@@ -215,25 +286,22 @@ export async function GET(
         return null;
       }
 
-      const podaci =
+      const redovi =
         vrsta === "sazetak"
-          ? await izvozSazetka(tx, kolegijId)
-          : await izvozDolaznosti(tx, kolegijId);
+          ? redoviSazetka(
+              await izvozSazetka(tx, kolegijId),
+              t,
+            )
+          : redoviDolaznosti(
+              await izvozDolaznosti(tx, kolegijId),
+              locale,
+              t,
+            );
 
       return {
         sifra: kolegij.sifra,
         datum: kolegij.datum,
-        redovi:
-          vrsta === "sazetak"
-            ? redoviSazetka(
-                podaci as Awaited<ReturnType<typeof izvozSazetka>>,
-                t,
-              )
-            : redoviDolaznosti(
-                podaci as Awaited<ReturnType<typeof izvozDolaznosti>>,
-                locale,
-                t,
-              ),
+        redovi,
       };
     });
 
@@ -241,7 +309,10 @@ export async function GET(
       return new Response(null, { status: 404 });
     }
 
-    const csv = uCsv(rezultat.redovi, locale);
+    const csv = uCsvSJmbagom(
+      rezultat.redovi,
+      locale,
+    );
 
     const nazivDatoteke =
       `${rezultat.sifra}-${vrsta}-${rezultat.datum}.csv`;
@@ -257,7 +328,10 @@ export async function GET(
       },
     });
   } catch (greska) {
-    console.error("Greška pri izvozu podataka:", greska);
+    console.error(
+      "Greška pri izvozu podataka:",
+      greska,
+    );
 
     return Response.json(
       { greska: t("failed") },

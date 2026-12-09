@@ -1,5 +1,6 @@
 
 import type { NextRequest } from "next/server";
+
 import {
   beforeEach,
   describe,
@@ -14,7 +15,6 @@ import {
   upit,
   type Profil,
 } from "@/lib/auth/guard";
-
 import {
   izvozDolaznosti,
   izvozSazetka,
@@ -22,7 +22,7 @@ import {
 
 import { GET } from "@/app/api/izvoz/[kolegijId]/route";
 
-// Los mocks se preparan antes de cargar la ruta.
+// Prepare mocks before loading the route.
 const {
   izvozSazetkaMock,
   izvozDolaznostiMock,
@@ -43,6 +43,13 @@ vi.mock("@/lib/servisi/izvoz", () => ({
 }));
 
 const KOLEGIJ_ID = "33333333-3333-4333-8333-333333333333";
+
+const STUDENT_ID = "66666666-6666-4666-8666-666666666666";
+
+const TERMIN_ID_1 = "77777777-7777-4777-8777-777777777777";
+const TERMIN_ID_2 = "88888888-8888-4888-8888-888888888888";
+
+const ZADATAK_ID = "55555555-5555-4555-8555-555555555555";
 
 function profilNastavnika(
   izmjene: Partial<Profil> = {},
@@ -104,10 +111,12 @@ async function pozoviGet(
 }
 
 /**
- * Čita CSV kao bajtove kako bi provjerio stvarni UTF-8 BOM.
- * Response.text() automatski uklanja početni BOM.
+ * Reads CSV as bytes to verify the actual UTF-8 BOM.
+ * Response.text() automatically removes the leading BOM.
  */
-async function procitajCsv(response: Response): Promise<string> {
+async function procitajCsv(
+  response: Response,
+): Promise<string> {
   const bajtovi = new Uint8Array(
     await response.arrayBuffer(),
   );
@@ -125,11 +134,16 @@ async function procitajCsv(response: Response): Promise<string> {
 }
 
 /**
- * Simulira Kysely upit kojim ruta dohvaća šifru kolegija i datum.
- * Ostale podatke vraćaju mockirane izvozne funkcije.
+ * Simulates the Kysely query used to retrieve the course
+ * code and current date.
+ *
+ * The export service results are provided by separate mocks.
  */
 function postaviUspjesanUpit(
-  kolegij: { sifra: string; datum: string } | null = {
+  kolegij: {
+    sifra: string;
+    datum: string;
+  } | null = {
     sifra: "PRG2",
     datum: "2026-12-08",
   },
@@ -189,12 +203,17 @@ describe("GET /api/izvoz/[kolegijId]", () => {
     });
   });
 
+  // --------------------------------------------------
+  // Authentication and validation
+  // --------------------------------------------------
+
   it("vraća 404 kada ID kolegija nije valjan UUID", async () => {
     const response = await pozoviGet({
       kolegijId: "nije-uuid",
     });
 
     expect(response.status).toBe(404);
+
     expect(dohvatiProfil).not.toHaveBeenCalled();
     expect(ulogaNaKolegiju).not.toHaveBeenCalled();
     expect(upit).not.toHaveBeenCalled();
@@ -301,19 +320,23 @@ describe("GET /api/izvoz/[kolegijId]", () => {
     );
   });
 
+  // --------------------------------------------------
+  // Course summary export
+  // --------------------------------------------------
+
   it("vraća hrvatski CSV sa sažetkom i ispravnim zaglavljima", async () => {
     postaviUspjesanUpit();
 
     vi.mocked(izvozSazetka).mockResolvedValue({
       zadaci: [
         {
-          id: "55555555-5555-4555-8555-555555555555",
+          id: ZADATAK_ID,
           naslov: "Zadatak",
         },
       ],
       studenti: [
         {
-          student_id: "66666666-6666-4666-8666-666666666666",
+          student_id: STUDENT_ID,
           jmbag: "0012345678",
           prezime: "Perić",
           ime: "Ana",
@@ -322,7 +345,7 @@ describe("GET /api/izvoz/[kolegijId]", () => {
           dolaznost_p: 80,
           dolaznost_v: 75,
           bodovi_po_zadatku: {
-            "55555555-5555-4555-8555-555555555555": 7,
+            [ZADATAK_ID]: 7,
           },
           ukupno_bodova: 7,
           zadovoljava: true,
@@ -361,13 +384,97 @@ describe("GET /api/izvoz/[kolegijId]", () => {
       "JMBAG;Prezime;Ime;Grupa predavanja;Grupa vježbi",
     );
 
+    // Excel must preserve the leading zero of JMBAG.
     expect(csv).toContain(
-      "0012345678;Perić;Ana;P1;V1;80;75;7;7;Da",
+      '="0012345678";Perić;Ana;P1;V1;80;75;7;7;Da',
     );
 
     expect(izvozSazetka).toHaveBeenCalledTimes(1);
     expect(izvozDolaznosti).not.toHaveBeenCalled();
   });
+
+  it("čuva vodeću nulu JMBAG-a i štiti ime od CSV formula injectiona", async () => {
+    postaviUspjesanUpit();
+
+    vi.mocked(izvozSazetka).mockResolvedValue({
+      zadaci: [],
+      studenti: [
+        {
+          student_id: STUDENT_ID,
+          jmbag: "0303012345",
+          prezime: "Perić",
+          ime: "=Ana",
+          grupa_predavanje: "P1",
+          grupa_vjezbe: "V1",
+          dolaznost_p: 80,
+          dolaznost_v: 75,
+          bodovi_po_zadatku: {},
+          ukupno_bodova: 0,
+          zadovoljava: true,
+        },
+      ],
+    });
+
+    const response = await pozoviGet({
+      vrsta: "sazetak",
+      locale: "hr",
+    });
+
+    expect(response.status).toBe(200);
+
+    const csv = await procitajCsv(response);
+
+    // Excel preserves the leading zero.
+    expect(csv).toContain('="0303012345"');
+
+    // The normal injection guard still protects other cells.
+    expect(csv).toContain(";Perić;'=Ana;");
+
+    // The internal placeholder must never appear in the output.
+    expect(csv).not.toContain("__JMBAG_");
+  });
+
+  it("ne pretvara nevaljani JMBAG u Excel formulu", async () => {
+    postaviUspjesanUpit();
+
+    vi.mocked(izvozSazetka).mockResolvedValue({
+      zadaci: [],
+      studenti: [
+        {
+          student_id: STUDENT_ID,
+          jmbag: "12345",
+          prezime: "Perić",
+          ime: "Ana",
+          grupa_predavanje: "P1",
+          grupa_vjezbe: "V1",
+          dolaznost_p: 80,
+          dolaznost_v: 75,
+          bodovi_po_zadatku: {},
+          ukupno_bodova: 0,
+          zadovoljava: true,
+        },
+      ],
+    });
+
+    const response = await pozoviGet({
+      vrsta: "sazetak",
+      locale: "hr",
+    });
+
+    expect(response.status).toBe(200);
+
+    const csv = await procitajCsv(response);
+
+    expect(csv).toContain(
+      "12345;Perić;Ana;P1;V1;80;75;0;Da",
+    );
+
+    expect(csv).not.toContain('="12345"');
+  });
+
+  // --------------------------------------------------
+  // Attendance matrix export
+  // --------------------------------------------------
 
   it("vraća englesku matricu dolaznosti sa statusima A i E", async () => {
     postaviUspjesanUpit();
@@ -375,19 +482,19 @@ describe("GET /api/izvoz/[kolegijId]", () => {
     vi.mocked(izvozDolaznosti).mockResolvedValue({
       termini: [
         {
-          id: "77777777-7777-4777-8777-777777777777",
+          id: TERMIN_ID_1,
           pocetak: new Date("2026-12-08T12:00:00.000Z"),
           grupa: "V1",
         },
       ],
       studenti: [
         {
-          student_id: "66666666-6666-4666-8666-666666666666",
+          student_id: STUDENT_ID,
           jmbag: "0012345678",
           prezime: "Perić",
           ime: "Ana",
           dolaznosti: {
-            "77777777-7777-4777-8777-777777777777": "odsutan",
+            [TERMIN_ID_1]: "odsutan",
           },
         },
       ],
@@ -403,23 +510,63 @@ describe("GET /api/izvoz/[kolegijId]", () => {
     const csv = await procitajCsv(response);
 
     expect(csv).toContain(
-      "JMBAG,Surname,First name,08/12/2026 - V1",
+      "JMBAG,Surname,First name,8 Dec 2026 13:00 - V1",
     );
 
     expect(csv).toContain(
-      "0012345678,Perić,Ana,A",
+      '="0012345678",Perić,Ana,A',
     );
 
     expect(izvozDolaznosti).toHaveBeenCalledTimes(1);
     expect(izvozSazetka).not.toHaveBeenCalled();
   });
 
+  it("razlikuje termine iste grupe istog dana pomoću zagrebačkog vremena", async () => {
+    postaviUspjesanUpit();
+
+    vi.mocked(izvozDolaznosti).mockResolvedValue({
+      termini: [
+        {
+          id: TERMIN_ID_1,
+          pocetak: new Date("2026-12-08T09:00:00.000Z"),
+          grupa: "V1",
+        },
+        {
+          id: TERMIN_ID_2,
+          pocetak: new Date("2026-12-08T11:00:00.000Z"),
+          grupa: "V1",
+        },
+      ],
+      studenti: [],
+    });
+
+    const response = await pozoviGet({
+      vrsta: "dolaznost",
+      locale: "en",
+    });
+
+    expect(response.status).toBe(200);
+
+    const csv = await procitajCsv(response);
+
+    expect(csv).toContain(
+      "JMBAG,Surname,First name,8 Dec 2026 10:00 - V1,8 Dec 2026 12:00 - V1",
+    );
+  });
+
+  // --------------------------------------------------
+  // Database and export errors
+  // --------------------------------------------------
+
   it("vraća 404 kada kolegij nije pronađen", async () => {
-    const { executeTakeFirst } = postaviUspjesanUpit(null);
+    const { executeTakeFirst } = postaviUspjesanUpit(
+      null,
+    );
 
     const response = await pozoviGet();
 
     expect(response.status).toBe(404);
+
     expect(executeTakeFirst).toHaveBeenCalledTimes(1);
 
     expect(izvozSazetka).not.toHaveBeenCalled();
