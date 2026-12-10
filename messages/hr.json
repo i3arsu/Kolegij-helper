@@ -127,7 +127,10 @@
     "settings": "Postavke",
     "lecturer": "nastavnik",
     "assistant": "asistent",
-    "assignments": "Zadaci"
+    "assignments": "Zadaci",
+    "warnings": "Upozorenja",
+    "analytics": "Analitika",
+    "export": "Izvoz"
   },
   "studentAttendance": {
     "session": "Termin",
@@ -590,6 +593,44 @@
     "mustChangePassword": "Prije nastavka morate promijeniti lozinku.",
     "downloadFailed": "Nije moguće preuzeti datoteku.",
     "openFailed": "Nije moguće otvoriti datoteku."
+  },
+  "export": {
+    "invalidType": "Nepoznata vrsta izvoza.",
+    "failed": "Nije moguće izvesti podatke.",
+    "yes": "Da",
+    "no": "Ne",
+    "summary": {
+      "jmbag": "JMBAG",
+      "surname": "Prezime",
+      "firstName": "Ime",
+      "lectureGroup": "Grupa predavanja",
+      "labGroup": "Grupa vježbi",
+      "lectureAttendance": "Dolaznost P (%)",
+      "labAttendance": "Dolaznost V (%)",
+      "totalAccepted": "Ukupno prihvaćenih bodova",
+      "currentlyPasses": "Trenutačno zadovoljava"
+    },
+    "attendance": {
+      "jmbag": "JMBAG",
+      "surname": "Prezime",
+      "firstName": "Ime"
+    },
+    "status": {
+      "present": "P",
+      "absent": "O",
+      "excused": "Opr"
+    },
+    "page": {
+      "title": "Izvoz podataka",
+      "description": "Preuzmite podatke kolegija u CSV formatu kompatibilnom s Excelom.",
+      "assistantNote": "Izvoz sadrži samo podatke studenata iz vaših dodijeljenih grupa.",
+      "summaryTitle": "Sažetak kolegija",
+      "summaryDescription": "Sadrži studente, JMBAG, grupe, dolaznost, prihvaćene bodove i trenutačni status prolaza.",
+      "summaryDownload": "Preuzmi sažetak (CSV)",
+      "attendanceTitle": "Matrica dolaznosti",
+      "attendanceDescription": "Sadrži evidenciju dolaznosti studenata po održanim terminima.",
+      "attendanceDownload": "Preuzmi matricu dolaznosti (CSV)"
+    }
   },
   "teacherAssignments": {
     "title": "Zadaci",

@@ -127,7 +127,10 @@
     "settings": "Settings",
     "lecturer": "Lecturer",
     "assistant": "Teaching assistant",
-    "assignments": "Assignments"
+    "assignments": "Assignments",
+    "warnings": "Warnings",
+    "analytics": "Analytics",
+    "export": "Export"
   },
   "studentAttendance": {
     "session": "Session",
@@ -590,6 +593,44 @@
     "mustChangePassword": "You must change your password before continuing.",
     "downloadFailed": "Unable to download the file.",
     "openFailed": "Unable to open the file."
+  },
+  "export": {
+    "invalidType": "Unknown export type.",
+    "failed": "Unable to export data.",
+    "yes": "Yes",
+    "no": "No",
+    "summary": {
+      "jmbag": "JMBAG",
+      "surname": "Surname",
+      "firstName": "First name",
+      "lectureGroup": "Lecture group",
+      "labGroup": "Lab group",
+      "lectureAttendance": "Lecture attendance (%)",
+      "labAttendance": "Lab attendance (%)",
+      "totalAccepted": "Total accepted points",
+      "currentlyPasses": "Currently meets requirements"
+    },
+    "attendance": {
+      "jmbag": "JMBAG",
+      "surname": "Surname",
+      "firstName": "First name"
+    },
+    "status": {
+      "present": "P",
+      "absent": "A",
+      "excused": "E"
+    },
+    "page": {
+      "title": "Data export",
+      "description": "Download course data in CSV format compatible with Excel.",
+      "assistantNote": "The export contains data only for students in your assigned groups.",
+      "summaryTitle": "Course summary",
+      "summaryDescription": "Includes students, JMBAG, groups, attendance, accepted points and current pass status.",
+      "summaryDownload": "Download summary (CSV)",
+      "attendanceTitle": "Attendance matrix",
+      "attendanceDescription": "Includes student attendance records for each held session.",
+      "attendanceDownload": "Download attendance matrix (CSV)"
+    }
   },
   "teacherAssignments": {
     "title": "Assignments",
