@@ -25,6 +25,7 @@ export default async function KolegijLayout({
     { put: "termini", naziv: t("sessions") },
     { put: "zadaci", naziv: t("assignments") },
     { put: "grupe", naziv: t("groups") },
+    { put: "upozorenja", naziv: t("warnings") },
     { put: "izvoz", naziv: t("export") },
     ...(uloga === "nastavnik"
       ? [

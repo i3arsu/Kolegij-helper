@@ -219,7 +219,11 @@
     "upcomingSessions": "Upcoming sessions",
     "noScheduledSessions": "No sessions scheduled.",
     "missingAttendance": "Missing attendance records",
-    "allPastSessionsRecorded": "All past sessions have attendance records."
+    "allPastSessionsRecorded": "All past sessions have attendance records.",
+    "pointsTitle": "Points",
+    "pointsSummary": "{qualified} of {total} students currently meet the points threshold.",
+    "pointsAtRisk": "At risk: {count}",
+    "noWarnings": "No active warnings."
   },
   "teacherStudentList": {
     "search": "Search",
@@ -240,7 +244,12 @@
     "lastLogin": "Last sign-in",
     "never": "Never",
     "withdrawn": "(withdrawn)",
-    "empty": "No students found."
+    "empty": "No students found.",
+    "pointsProgress": "Points / minimum",
+    "warningFilter": "Warning",
+    "allStudents": "All students",
+    "withWarnings": "Has warnings",
+    "warningCount": "Warnings"
   },
   "teacherStudentProfile": {
     "withdrawn": "withdrawn",
@@ -280,7 +289,51 @@
     "validFrom": "Effective from",
     "groupDateHelp": "Sessions before this date remain in the previous group.",
     "changeGroup": "Change group",
-    "changingGroup": "Changing group…"
+    "changingGroup": "Changing group…",
+    "analyticsUnavailable": "Analytical data is not available for this student.",
+    "points": {
+      "title": "Points",
+      "accepted": "Accepted points",
+      "provisional": "Provisional points",
+      "minimum": "Minimum required",
+      "meetsThreshold": "The student meets the points threshold.",
+      "belowThreshold": "The student does not currently meet the points threshold."
+    },
+    "tasks": {
+      "title": "Assignments",
+      "assignment": "Assignment",
+      "status": "Status",
+      "points": "Points",
+      "deadline": "Deadline",
+      "noTasks": "No published assignments."
+    },
+    "taskStatuses": {
+      "notSubmitted": "Not submitted",
+      "submitted": "Submitted",
+      "revision": "Returned for revision",
+      "accepted": "Accepted"
+    },
+    "warnings": {
+      "title": "Active warnings",
+      "empty": "There are no active warnings for this student."
+    },
+    "timeline": {
+      "title": "Timeline",
+      "empty": "There are no events in the timeline yet.",
+      "showAll": "Show the complete timeline",
+      "showRecent": "Show the latest 100 events",
+      "version": "Version {number}",
+      "late": "Late",
+      "newDeadline": "New deadline: {date}",
+      "points": "{points} points",
+      "types": {
+        "attendance": "Attendance",
+        "submission": "Submission",
+        "feedback": "Feedback",
+        "extension": "Deadline extension",
+        "groupChange": "Group change"
+      }
+    }
   },
   "teacherStudentActions": {
     "validation": {
@@ -878,5 +931,46 @@
     "revisionDeadline": "Revision deadline",
     "late": "Overdue",
     "noDeadline": "No deadline"
+  },
+  "warnings": {
+    "title": "Warnings",
+    "description": "Overview of active warnings for course students.",
+    "countsTitle": "Warnings by type",
+    "filters": {
+      "type": "Warning type",
+      "allTypes": "All types",
+      "group": "Group",
+      "allGroups": "All groups",
+      "apply": "Filter",
+      "reset": "Reset filters"
+    },
+    "resultsCount": "Showing {filtered} of {total} warnings.",
+    "columns": {
+      "student": "Student",
+      "jmbag": "JMBAG",
+      "groups": "Groups",
+      "type": "Type",
+      "details": "Details",
+      "since": "Since"
+    },
+    "types": {
+      "dolaznost_ispod_praga": "Attendance below threshold",
+      "dolaznost_rizik": "Attendance at risk",
+      "uzastopni_izostanci": "Consecutive absences",
+      "nepredano": "Missing submission",
+      "dorada_bez_predaje": "Revision overdue",
+      "bodovi_rizik": "Points at risk"
+    },
+    "details": {
+      "attendance": "{value}% (threshold {threshold}%)",
+      "attendanceValueOnly": "{value}%",
+      "consecutiveAbsences": "{count} consecutive absences",
+      "notSubmitted": "{assignment} · {days} days overdue",
+      "revisionOverdue": "{assignment} · revision {days} days overdue",
+      "pointsLost": "{points} points lost"
+    },
+    "unknownAssignment": "Unknown assignment",
+    "noDate": "—",
+    "empty": "No warnings match the selected filters."
   }
 }

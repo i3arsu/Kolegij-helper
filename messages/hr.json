@@ -219,7 +219,11 @@
     "upcomingSessions": "Sljedeći termini",
     "noScheduledSessions": "Nema zakazanih termina.",
     "missingAttendance": "Nedostaje evidencija",
-    "allPastSessionsRecorded": "Svi prošli termini su evidentirani."
+    "allPastSessionsRecorded": "Svi prošli termini su evidentirani.",
+    "pointsTitle": "Bodovi",
+    "pointsSummary": "{qualified} od {total} studenata trenutno zadovoljava prag bodova.",
+    "pointsAtRisk": "U riziku: {count}",
+    "noWarnings": "Nema aktivnih upozorenja."
   },
   "teacherStudentList": {
     "search": "Pretraga",
@@ -240,7 +244,12 @@
     "lastLogin": "Zadnja prijava",
     "never": "nikad",
     "withdrawn": "(ispisan)",
-    "empty": "Nema studenata."
+    "empty": "Nema studenata.",
+    "pointsProgress": "Bodovi / minimum",
+    "warningFilter": "Upozorenje",
+    "allStudents": "Svi studenti",
+    "withWarnings": "Imaju upozorenja",
+    "warningCount": "Upozorenja"
   },
   "teacherStudentProfile": {
     "withdrawn": "ispisan",
@@ -280,7 +289,51 @@
     "validFrom": "Vrijedi od",
     "groupDateHelp": "Termini prije ovog datuma ostaju u staroj grupi.",
     "changeGroup": "Promijeni grupu",
-    "changingGroup": "Promjena grupe…"
+    "changingGroup": "Promjena grupe…",
+    "analyticsUnavailable": "Analitički podaci nisu dostupni za ovog studenta.",
+    "points": {
+      "title": "Bodovi",
+      "accepted": "Prihvaćeni bodovi",
+      "provisional": "Privremeni bodovi",
+      "minimum": "Minimum za prolaz",
+      "meetsThreshold": "Student zadovoljava prag bodova.",
+      "belowThreshold": "Student trenutačno ne zadovoljava prag bodova."
+    },
+    "tasks": {
+      "title": "Zadaci",
+      "assignment": "Zadatak",
+      "status": "Status",
+      "points": "Bodovi",
+      "deadline": "Rok",
+      "noTasks": "Nema objavljenih zadataka."
+    },
+    "taskStatuses": {
+      "notSubmitted": "Nije predano",
+      "submitted": "Predano",
+      "revision": "Vraćeno na doradu",
+      "accepted": "Prihvaćeno"
+    },
+    "warnings": {
+      "title": "Aktivna upozorenja",
+      "empty": "Nema aktivnih upozorenja za ovog studenta."
+    },
+    "timeline": {
+      "title": "Kronologija",
+      "empty": "Još nema događaja u kronologiji.",
+      "showAll": "Prikaži cijelu kronologiju",
+      "showRecent": "Prikaži posljednjih 100 događaja",
+      "version": "Verzija {number}",
+      "late": "Zakašnjelo",
+      "newDeadline": "Novi rok: {date}",
+      "points": "{points} bodova",
+      "types": {
+        "attendance": "Dolaznost",
+        "submission": "Predaja",
+        "feedback": "Povratna informacija",
+        "extension": "Produljenje roka",
+        "groupChange": "Promjena grupe"
+      }
+    }
   },
   "teacherStudentActions": {
     "validation": {
@@ -878,5 +931,46 @@
     "revisionDeadline": "Rok za doradu",
     "late": "Zakašnjelo",
     "noDeadline": "Nije određen rok"
+  },
+  "warnings": {
+    "title": "Upozorenja",
+    "description": "Pregled aktivnih upozorenja za studente kolegija.",
+    "countsTitle": "Upozorenja po vrsti",
+    "filters": {
+      "type": "Vrsta upozorenja",
+      "allTypes": "Sve vrste",
+      "group": "Grupa",
+      "allGroups": "Sve grupe",
+      "apply": "Filtriraj",
+      "reset": "Poništi filtre"
+    },
+    "resultsCount": "Prikazano {filtered} od {total} upozorenja.",
+    "columns": {
+      "student": "Student",
+      "jmbag": "JMBAG",
+      "groups": "Grupe",
+      "type": "Vrsta",
+      "details": "Detalji",
+      "since": "Od"
+    },
+    "types": {
+      "dolaznost_ispod_praga": "Dolaznost ispod praga",
+      "dolaznost_rizik": "Rizik nedovoljne dolaznosti",
+      "uzastopni_izostanci": "Uzastopni izostanci",
+      "nepredano": "Zadatak nije predan",
+      "dorada_bez_predaje": "Dorada nije predana",
+      "bodovi_rizik": "Rizik nedostatka bodova"
+    },
+    "details": {
+      "attendance": "{value} % (prag {threshold} %)",
+      "attendanceValueOnly": "{value} %",
+      "consecutiveAbsences": "{count} uzastopna izostanka",
+      "notSubmitted": "{assignment} · {days} dana nakon roka",
+      "revisionOverdue": "{assignment} · dorada kasni {days} dana",
+      "pointsLost": "{points} izgubljenih bodova"
+    },
+    "unknownAssignment": "Nepoznati zadatak",
+    "noDate": "—",
+    "empty": "Nema upozorenja za odabrane filtre."
   }
 }
